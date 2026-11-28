@@ -166,6 +166,21 @@ PyModule_AddObjectRef(PyObject *mod, const char *name, PyObject *value)
     }
     return 0;
 }
+
+/* Py_NewRef/Py_XNewRef were added in 3.10. */
+static inline PyObject *
+Py_NewRef(PyObject *obj)
+{
+    Py_INCREF(obj);
+    return obj;
+}
+
+static inline PyObject *
+Py_XNewRef(PyObject *obj)
+{
+    Py_XINCREF(obj);
+    return obj;
+}
 #endif // !PY310_PLUS
 
 #if PY315_PLUS
@@ -14770,7 +14785,7 @@ json_encode_decimal_key(EncoderState *self, PyObject *obj) {
         if (self->in_decimal_callable) {
             return ms_decimal_format_error();
         }
-        temp = PyObject_CallOneArg(self->decimal_callable, obj);
+        temp = CALL_ONE_ARG(self->decimal_callable, obj);
         if (temp == NULL) return -1;
         self->in_decimal_callable = true;
         status = json_encode_dict_key(self, temp);

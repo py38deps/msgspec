@@ -128,7 +128,7 @@ test-prof = [
 ]
 test-typing = [
   { include-group = "test-base" },
-  "mypy==2.3.1 ; python_version >= '3.10'",
+  "mypy==2.4.1 ; python_version >= '3.10'",
   "mypy ; python_version < '3.10'",
   "pyright==1.1.414",
   "pyrefly==1.4.1",

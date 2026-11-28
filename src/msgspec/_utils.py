@@ -1,6 +1,7 @@
 # type: ignore
 import collections
 import sys
+import types
 import typing
 
 try:
@@ -10,6 +11,14 @@ except Exception:
         from typing import _AnnotatedAlias
     except Exception:
         _AnnotatedAlias = None
+
+try:
+    from typing import Annotated as _Annotated
+except ImportError:
+    try:
+        from typing_extensions import Annotated as _Annotated
+    except ImportError:
+        _Annotated = None
 
 from typing import _GenericAlias  # noqa: F401
 
@@ -238,7 +247,7 @@ def get_class_annotations(obj):
     mro, typevar_mappings = _get_class_mro_and_typevar_mappings(obj)
     mro_set = set(mro)
 
-    if isinstance(obj, type) and not isinstance(obj, types.GenericAlias):
+    if isinstance(obj, type) and not isinstance(obj, _types_GenericAlias):
         origin = obj
     else:
         origin = getattr(obj, "__origin__", None)
@@ -399,7 +408,7 @@ def get_typeddict_info(obj):
         # PEP 655 allows Annotated outside Required/NotRequired. Preserve its
         # metadata, including any Annotated nested inside the qualifier.
         if isinstance(annotation, _AnnotatedAlias):
-            v = typing.Annotated[(v, *annotation.__metadata__)]
+            v = _Annotated[(v, *annotation.__metadata__)]
         hints[k] = v
 
     # This can happen if there is a bug in the TypedDict implementation;

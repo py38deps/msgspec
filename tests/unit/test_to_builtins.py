@@ -122,12 +122,12 @@ class TestToBuiltins:
                 "last": 3,
             }
 
-    @pytest.mark.parametrize("slots", [False, True])
+    @pytest.mark.parametrize("slots", slots_params)
     @pytest.mark.parametrize("order", [None, "sorted"])
     def test_dataclass_deleted_fields_still_omitted(self, slots, order):
-        row_type = make_dataclass(
-            "DeletedRow", [("first", int), ("value", int)], slots=slots
-        )
+        # `make_dataclass` only accepts `slots` on Python 3.10+
+        kws = {"slots": True} if slots else {}
+        row_type = make_dataclass("DeletedRow", [("first", int), ("value", int)], **kws)
         row = row_type(1, 2)
         del row.value
         assert to_builtins(row, order=order) == {"first": 1}

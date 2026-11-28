@@ -1050,7 +1050,7 @@ class TestSequences:
         [
             ([{"a": 1}], set, "dict"),
             ([{"a": 1}], frozenset, "dict"),
-            ([[1, 2]], set[list[int]], "list"),
+            ([[1, 2]], Set[List[int]], "list"),
         ],
     )
     def test_unhashable_item(self, obj, out_annot, got):
@@ -1290,11 +1290,11 @@ class TestDict:
             ValidationError,
             match=r"Expected a hashable value, got `list` - at `key` in `\$`",
         ):
-            convert(dictcls({(1, 2): 0}), dict[list[int], int])
+            convert(dictcls({(1, 2): 0}), Dict[List[int], int])
 
     def test_unhashable_key_nested_path(self):
         class Ex(Struct):
-            values: dict[list[int], int]
+            values: Dict[List[int], int]
 
         with pytest.raises(
             ValidationError,
@@ -1313,7 +1313,7 @@ class TestDict:
                 pytest.fail("Should not access non-mapping items")
 
         class Ex(Struct):
-            table: dict[str, Any]
+            table: Dict[str, Any]
 
         with pytest.raises(ValidationError) as rec:
             convert({"table": Table()}, Ex, strict=strict)
@@ -1337,7 +1337,7 @@ class TestDict:
             def __getitem__(self, key):
                 return {"x": 1, "y": 2}[key]
 
-        res = convert(DuckMapping(), dict[str, float])
+        res = convert(DuckMapping(), Dict[str, float])
         assert res == {"x": 1.0, "y": 2.0}
 
     def test_dict_mapping_keys_lookup_error(self):
@@ -1430,7 +1430,7 @@ class TestDict:
         when their type is listed in `builtin_types`"""
         res = convert(
             dictcls({key: 1}),
-            dict[type(sol), int],
+            Dict[type(sol), int],
             builtin_types=(datetime.datetime, datetime.date, datetime.time),
             str_keys=True,
         )
@@ -1440,7 +1440,7 @@ class TestDict:
         with pytest.raises(ValidationError, match="got `str`"):
             convert(
                 dictcls({"x": key}),
-                dict[str, type(sol)],
+                Dict[str, type(sol)],
                 builtin_types=(datetime.datetime, datetime.date, datetime.time),
                 str_keys=True,
             )
@@ -1646,7 +1646,9 @@ class TestSchemaCache:
         class Leaf:
             value: "value_type()"
 
-            @staticmethod
+            # A plain function rather than a `staticmethod`: annotation strings
+            # are evaluated against the raw class namespace, and `staticmethod`
+            # objects are not callable before Python 3.10.
             def value_type():
                 if not resolving.is_set():
                     resolving.set()
@@ -1664,7 +1666,7 @@ class TestSchemaCache:
             link: Link
             leaf: Leaf
 
-        Tree.__annotations__["branch"] = Branch | None
+        Tree.__annotations__["branch"] = Optional[Branch]
         value = {"branch": {"link": [{"branch": None}], "leaf": {"value": 1}}}
         expected = Tree(branch=Branch(Link(Tree(branch=None)), Leaf(1)))
 
@@ -1688,16 +1690,22 @@ class TestSchemaCache:
         class Row(dict):
             value: "field_type()"
 
-            @staticmethod
+            # See the comment in `test_concurrent_first_use_of_recursive_types`
+            # for why this isn't a `staticmethod`.
             def field_type():
                 Row.__total__ = True
                 return int
 
         # Reject the second Row before checking the invalid trailing annotation.
+        if sys.version_info >= (3, 9):
+            typ = tuple[Row, Row, 0]
+        else:
+            # `typing.Tuple` rejects non-type arguments, so use a valid one.
+            typ = Tuple[Row, Row, int]
         with pytest.raises(
             RuntimeError, match="__msgspec_cache__ has been overwritten"
         ):
-            msgspec.json.Decoder(tuple[Row, Row, 0])
+            msgspec.json.Decoder(typ)
 
     @pytest.mark.parametrize("base", [TypedDict, Struct])
     def test_cache_publication_error_is_retried(self, base):
@@ -1789,7 +1797,7 @@ class TestTypedDict:
             b: int
 
         class Ex(TypedDict):
-            a: list[Inner]
+            a: List[Inner]
 
         msg = GetItemObj(a=[GetItemObj(b=1), GetItemObj(b=2)])
         assert convert(msg, Ex) == {"a": [{"b": 1}, {"b": 2}]}
@@ -1819,7 +1827,7 @@ class TestTypedDict:
     def test_typeddict_mapping_incomplete_recursive_type(self):
         class A(TypedDict, total=False):
             child: "B"
-            bad: list | tuple
+            bad: Union[list, tuple]
 
         class B(TypedDict):
             parent: A
@@ -2751,7 +2759,7 @@ class TestStructUnion:
             x: int
 
         with pytest.raises(RuntimeError, match="eq failed"):
-            convert({Key(): "Ex1", "x": 1}, Ex1 | Ex2)
+            convert({Key(): "Ex1", "x": 1}, Union[Ex1, Ex2])
 
 
 class TestGenericStruct:
@@ -2948,7 +2956,7 @@ class TestObjectFieldAccess:
             def type(self):
                 raise RuntimeError("could not read tag")
 
-        target = First | Second if union else First
+        target = Union[First, Second] if union else First
         with pytest.raises(RuntimeError, match="could not read tag"):
             convert(Source(), target, from_attributes=True)
 
@@ -3239,7 +3247,7 @@ class TestCustom:
         msg = dictcls({"1+2j": True, "3+4j": False})
         res = convert(
             msg,
-            dict[complex, bool],
+            Dict[complex, bool],
             strict=strict,
             str_keys=str_keys,
             dec_hook=dec_hook,
@@ -3260,7 +3268,7 @@ class TestCustom:
             calls.append(x)
             return Custom(x)
 
-        res = convert(dictcls({"x": 1}), dict[Custom[str], int], dec_hook=dec_hook)
+        res = convert(dictcls({"x": 1}), Dict[Custom[str], int], dec_hook=dec_hook)
         (key,) = res
         assert type(key) is Custom
         assert key.value == "x"
@@ -3280,21 +3288,21 @@ class TestCustom:
             calls.append(x)
             return complex(x)
 
-        assert convert(dictcls({key: 1}), dict[complex, int], dec_hook=dec_hook) == {
+        assert convert(dictcls({key: 1}), Dict[complex, int], dec_hook=dec_hook) == {
             complex(1, 2): 1
         }
         assert calls == [key]
 
     def test_custom_dict_existing_keys(self, dictcls):
         key = complex(1, 2)
-        res = convert(dictcls({key: 1}), dict[complex, int])
+        res = convert(dictcls({key: 1}), Dict[complex, int])
         assert res == {key: 1}
         assert next(iter(res)) is key
 
     @pytest.mark.parametrize("with_hook", [False, True])
     def test_custom_dict_keys_wrong_type(self, dictcls, with_hook):
         class Ex(Struct):
-            value: dict[complex, int]
+            value: Dict[complex, int]
 
         hook = (lambda typ, x: x) if with_hook else None
         with pytest.raises(ValidationError) as rec:
@@ -3304,7 +3312,7 @@ class TestCustom:
     @pytest.mark.parametrize("err_cls", [TypeError, ValueError, RuntimeError])
     def test_custom_dict_keys_hook_errors(self, dictcls, err_cls):
         class Ex(Struct):
-            value: dict[complex, int]
+            value: Dict[complex, int]
 
         def dec_hook(typ, x):
             assert typ is complex

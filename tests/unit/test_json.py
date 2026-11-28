@@ -1355,7 +1355,7 @@ class TestFloat:
         assert msgspec.json.decode(text).hex() == expected
         assert msgspec.json.decode(text, type=float).hex() == expected
         key = next(
-            iter(msgspec.json.decode(f'{{"{text}": null}}', type=dict[float, None]))
+            iter(msgspec.json.decode(f'{{"{text}": null}}', type=Dict[float, None]))
         )
         assert key.hex() == expected
         assert msgspec.convert(text, type=float, strict=False).hex() == expected
@@ -1828,7 +1828,7 @@ class TestDecimal:
         enc = msgspec.json.Encoder(decimal_format=decimal_format)
         msg = enc.encode({Decimal("1.5"): 1})
         assert msg == b'{"1.5":1}'
-        res = msgspec.json.decode(msg, type=dict[Decimal, int])
+        res = msgspec.json.decode(msg, type=Dict[Decimal, int])
         assert res == {Decimal("1.5"): 1}
 
     @pytest.mark.parametrize(
@@ -1976,7 +1976,7 @@ class TestSequences:
         assert dec.decode(b"[1]") == frozenset({1})
         assert dec.decode(b"[1,2]") == frozenset({1, 2})
 
-    @pytest.mark.parametrize("type", [set, frozenset, set[list[int]]])
+    @pytest.mark.parametrize("type", [set, frozenset, Set[List[int]]])
     def test_decode_unhashable_item(self, type):
         """JSON arrays decode as lists, which can't be added to a set. This
         should raise a `ValidationError`, not a bare `TypeError`."""

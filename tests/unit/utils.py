@@ -6,7 +6,12 @@ import textwrap
 import types
 import uuid
 from contextlib import contextmanager
-from typing import Annotated, NewType
+from typing import NewType
+
+try:
+    from typing import Annotated
+except ImportError:
+    from typing_extensions import Annotated
 
 import pytest
 

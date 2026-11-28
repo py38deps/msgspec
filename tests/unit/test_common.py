@@ -380,8 +380,8 @@ class TestInvalidUTF8:
             ("MARKER", Literal["apple", "banana"]),
             ("MARKER", FruitStr),
             ({"MARKER": 1}, dict),
-            ({"MARKER": 1}, dict[Literal["apple"], int]),
-            ({"value": ["MARKER"]}, dict[str, list[str]]),
+            ({"MARKER": 1}, Dict[Literal["apple"], int]),
+            ({"value": ["MARKER"]}, Dict[str, List[str]]),
         ],
     )
     def test_invalid_utf8_typed(self, proto, obj, target):
@@ -408,7 +408,7 @@ class TestInvalidUTF8:
 
         buf = proto.encode({"type": "MARKER", "x": 1}).replace(b"MARKER", b"\xffXXXXX")
         with pytest.raises(msgspec.DecodeError, match="Invalid UTF-8"):
-            proto.decode(buf, type=A | B)
+            proto.decode(buf, type=Union[A, B])
 
 
 @pytest.mark.skipif(
@@ -1331,11 +1331,11 @@ class _UnionLeakPoint(msgspec.Struct):
     "member, other", [(_UnionLeakCustom, type(None)), (_UnionLeakPoint, int)]
 )
 def test_resolving_a_union_does_not_leak_its_args(member, other):
-    msgspec.json.Decoder(member | other)
+    msgspec.json.Decoder(Union[member, other])
     before = sys.getrefcount(member)
     for _ in range(10):
-        msgspec.json.Decoder(member | other)
-        msgspec.convert(1 if other is int else None, member | other)
+        msgspec.json.Decoder(Union[member, other])
+        msgspec.convert(1 if other is int else None, Union[member, other])
     assert sys.getrefcount(member) == before
 
 
@@ -1627,6 +1627,7 @@ class TestStructUnion:
         from msgspec._core import _struct_lookup_cache as cache
 
         source = """
+        from typing import Union
         from msgspec import Struct
 
         class Leaf(Struct, tag=True):
@@ -1634,7 +1635,7 @@ class TestStructUnion:
 
         class Node(Struct, tag=True):
             child: "Node | Leaf"
-            bad: list | tuple
+            bad: Union[list, tuple]
         """
         with temp_module(source) as mod:
             with pytest.raises(TypeError, match="more than one array-like"):
@@ -2977,7 +2978,7 @@ class TestStructDefaults:
 class TestTypedDict:
     def test_failed_recursive_type_releases_field_types(self):
         source = """
-        from typing import TypedDict
+        from typing import TypedDict, Union
 
         class Custom:
             pass
@@ -2985,7 +2986,7 @@ class TestTypedDict:
         class A(TypedDict, total=False):
             first: Custom
             child: "B"
-            bad: list | tuple
+            bad: Union[list, tuple]
 
         class B(TypedDict):
             parent: A
@@ -3014,12 +3015,13 @@ class TestTypedDict:
         # implementation, nonempty objects can dereference uninitialized keys.
         source = textwrap.dedent(
             f"""
-            from {module} import TypedDict, NotRequired
+            from {module} import TypedDict, NotRequired, Union
             import msgspec
+            from typing import Dict
 
             class A(TypedDict):
                 child: NotRequired["B"]
-                bad: list | tuple
+                bad: Union[list, tuple]
 
             class B(TypedDict):
                 parent: A
@@ -3048,7 +3050,7 @@ class TestTypedDict:
                 else:
                     raise AssertionError("Incomplete TypedDict was decoded")
 
-            assert msgspec.convert({{"x": 1}}, dict[str, int]) == {{"x": 1}}
+            assert msgspec.convert({{"x": 1}}, Dict[str, int]) == {{"x": 1}}
             """
         )
         result = subprocess.run(
@@ -3356,7 +3358,10 @@ class TestTypedDict:
         header = "from __future__ import annotations" if future_annotations else ""
         source = f"""
         {header}
-        from typing import Annotated
+        try:
+            from typing import Annotated
+        except ImportError:
+            from typing_extensions import Annotated
         from {module} import TypedDict, Required, NotRequired
         from msgspec import Meta
 
@@ -3836,9 +3841,11 @@ class TestDataclass:
     @pytest.mark.parametrize("slots", [False, True])
     @pytest.mark.parametrize("order", [None, "sorted"])
     def test_deleted_fields_still_omitted(self, proto, slots, order):
-        row_type = make_dataclass(
-            "DeletedRow", [("first", int), ("value", int)], slots=slots
-        )
+        # `dataclass(slots=True)` requires Python 3.10+
+        if slots and not PY310:
+            pytest.skip(reason="dataclass slots require Python 3.10+")
+        kws = {"slots": True} if slots else {}
+        row_type = make_dataclass("DeletedRow", [("first", int), ("value", int)], **kws)
         row = row_type(1, 2)
         del row.value
         assert proto.decode(proto.encode(row, order=order)) == {"first": 1}

@@ -1596,7 +1596,7 @@ def test_dict_string_literal_key_schema(annotated):
     if annotated:
         key_type = Annotated[key_type, Meta(title="fruit")]
 
-    typ = dict[key_type, int]
+    typ = Dict[key_type, int]
     schema = msgspec.json.schema(typ)
     expected = {"enum": ["apple", "banana"]}
     if annotated:
@@ -1613,11 +1613,11 @@ def test_dict_string_literal_key_schema(annotated):
     "key_type, property_names",
     [
         (
-            Literal["apple"] | Literal["banana"],
+            Union[Literal["apple"], Literal["banana"]],
             {"anyOf": [{"enum": ["apple"]}, {"enum": ["banana"]}]},
         ),
         (
-            Annotated[Literal["apple"], Meta(title="fruit")] | Literal["banana"],
+            Union[Annotated[Literal["apple"], Meta(title="fruit")], Literal["banana"]],
             {
                 "anyOf": [
                     {"title": "fruit", "enum": ["apple"]},
@@ -1626,8 +1626,12 @@ def test_dict_string_literal_key_schema(annotated):
             },
         ),
         (
-            Annotated[Literal["apple"] | Literal["banana"], Meta(title="fruit")]
-            | Literal["cherry"],
+            Union[
+                Annotated[
+                    Union[Literal["apple"], Literal["banana"]], Meta(title="fruit")
+                ],
+                Literal["cherry"],
+            ],
             {
                 "anyOf": [
                     {
@@ -1645,7 +1649,7 @@ def test_dict_string_union_key_schema(key_type, property_names, annotated):
         key_type = Annotated[key_type, Meta(description="allowed keys")]
         property_names = {"description": "allowed keys", **property_names}
 
-    typ = dict[key_type, int]
+    typ = Dict[key_type, int]
     schema = msgspec.json.schema(typ)
     assert schema["propertyNames"] == property_names
     assert msgspec.json.decode(b'{"apple": 1, "banana": 2}', type=typ) == {
@@ -1675,7 +1679,7 @@ def test_dict_string_enum_key_schema(base, annotated):
     if annotated:
         key_type = Annotated[key_type, Meta(title="fruit")]
 
-    typ = dict[key_type, int]
+    typ = Dict[key_type, int]
     schema = msgspec.json.schema(typ)
     expected = {"$ref": "#/$defs/Fruit"}
     if annotated:
@@ -1692,8 +1696,8 @@ def test_dict_integer_keys_do_not_use_string_property_names():
         ONE = 1
         TWO = 2
 
-    for key_type in (int, Literal[1, 2], Number, Literal["a"] | int):
-        schema = msgspec.json.schema(dict[key_type, int])
+    for key_type in (int, Literal[1, 2], Number, Union[Literal["a"], int]):
+        schema = msgspec.json.schema(Dict[key_type, int])
         assert "propertyNames" not in schema
 
 
@@ -1906,7 +1910,7 @@ def test_component_names_collide_recursive_union():
     )
     """
     with temp_module(source) as mod:
-        typ = mod.ResponseA | mod.ResponseB
+        typ = Union[mod.ResponseA, mod.ResponseB]
         schema = msgspec.json.schema(typ)
         refs = [item["$ref"] for item in schema["anyOf"]]
         assert len(set(refs)) == 2

@@ -353,4 +353,3 @@ class TestGetClassAnnotations:
             (uvar,) = Sub.__type_params__
             assert get_class_annotations(Sub) == {"x": uvar, "y": list[uvar]}
             assert get_class_annotations(Sub[int]) == {"x": int, "y": list[int]}
-

@@ -5,4 +5,4 @@
 
 def scheme(version):
     """Always report the pinned backport version."""
-    return "0.22.0"
+    return "0.23.0"
