@@ -1,5 +1,120 @@
 # Changelog
 
+## Unreleased
+
+## Version 0.23.0 (unreleased)
+
+### New features
+
+- Support converting non-dict mappings to `TypedDict` types with `convert`
+  ({pr}`1240`).
+- Include JSON Schema defaults for dataclass and `attrs` fields with builtin
+  `list`, `dict`, `set` or `bytearray` default factories ({pr}`1222`).
+
+### Bug fixes
+
+- Fix a reference leak when building a decoder for a `tuple` subclass whose
+  `_fields` attribute is not an exact `tuple` ({pr}`1377`).
+- Return one-dimensional unsigned-byte views for MessagePack binary values
+  decoded as `memoryview` and extension data passed to `ext_hook`, including
+  non-byte and multidimensional input buffers. Preserve shared storage and its
+  lifetime ({pr}`1373`).
+- Fix MessagePack list encoding races on free-threaded Python builds
+  ({pr}`1252`).
+- Fix races when types are first used concurrently for decoding or conversion,
+  and avoid reusing incomplete recursive `TypedDict` state after schema
+  construction fails ({pr}`1359`, {pr}`1258`).
+- Treat `attrs` fields without annotations as `Any`, or as their
+  `attr.ib(type=...)` type, during decoding, conversion, inspection and JSON
+  Schema generation ({pr}`1367`).
+- Propagate unexpected field-access and dictionary-lookup errors during
+  dataclass encoding, object conversion and sorted output
+  ({pr}`1271`, {pr}`1323`, {pr}`1369`).
+- Fix module namespace resolution and missing-annotation errors when defining
+  or inspecting `Struct` types ({pr}`1271`).
+- Apply inherited generic `TypedDict` arguments to subclass fields and resolve
+  PEP 695 type parameters correctly with postponed annotations, without
+  substituting same-named module-level `TypeVar` objects
+  ({pr}`1230`, {pr}`1130`).
+- Preserve `TypedDict` requiredness, constraints and schema metadata when
+  `Annotated` appears outside `Required` or `NotRequired` ({pr}`1321`).
+- Raise `DecodeError` instead of `UnicodeDecodeError` for invalid UTF-8 input
+  decoded as JSON, MessagePack or TOML ({pr}`1331`, {pr}`1270`).
+- Raise `DecodeError` for invalid YAML scalar values that previously raised
+  `ValueError`, `LookupError` or `AttributeError` during parsing ({pr}`1337`).
+- Raise `TypeError` instead of `AttributeError` from `toml.encode` when the
+  converted top-level value is not a table ({pr}`1370`).
+- Avoid shrinking `Encoder.encode_into` buffer capacity at an existing offset,
+  zero-fill gaps before an offset, and remove stale trailing contents after
+  failed encoding
+  ({pr}`1310`).
+- Quote `Decimal` JSON dictionary keys, including when
+  `decimal_format="number"`, and reject non-finite `Decimal` values in number
+  mode ({pr}`1216`, {pr}`1263`).
+- Honor `str_keys=True` for dictionary keys even when their types appear in
+  `builtin_types`, including date and time keys in TOML
+  ({pr}`1217`).
+- Apply `dec_hook` when converting custom dictionary-key types ({pr}`1238`).
+- Raise path-aware `ValidationError` for unhashable set items or converted
+  dictionary keys, and reject objects without a `keys` attribute when converting
+  to a dictionary
+  ({pr}`1296`, {pr}`1309`).
+- Reject embedded NUL bytes in datetime and time strings, and report epoch
+  timestamps or rounding beyond year 9999 as `ValidationError`
+  ({pr}`1314`, {pr}`1212`).
+- Reject overflowing day counts when decoding ISO 8601 durations
+  ({pr}`1320`).
+- Correct encoding of UTC offsets within a minute of +/-24 hours, which were
+  previously written as `Z` ({pr}`1298`).
+- Use a fast path for subnormal JSON float parsing and initialize the portable
+  leading-zero-count fallback ({pr}`1237`, {pr}`1264`).
+- Preserve outer descriptive `Meta` values when `Annotated` layers are separated
+  by `NewType` or type aliases in inspection and JSON Schema. Validation
+  constraints are unchanged ({pr}`1371`).
+- Fix JSON Schema descriptions taken from multi-line docstrings keeping the
+  indentation of every line after the first on Python 3.12 and older, when the
+  summary starts on the line with the opening quotes. Tabs in such docstrings
+  are now expanded to spaces on those versions, as they already are on 3.13+
+  ({pr}`1375`, {pr}`1379`).
+- Support enums with custom metaclasses in inspection and JSON Schema
+  ({pr}`1346`).
+- Require valid `_fields` and `_field_defaults` metadata when identifying named
+  tuples, and use the same checks during inspection ({pr}`1259`, {pr}`1313`).
+- Generate distinct JSON Schema component names for types that share a module
+  and qualified name, and support empty component names, including recursive
+  types ({pr}`1225`, {pr}`1274`).
+- Omit empty `prefixItems` arrays from JSON schemas for fieldless array-like
+  structs and named tuples ({pr}`1360`).
+- Preserve string `Literal`, enum and union dictionary-key constraints in
+  JSON Schema `propertyNames` ({pr}`1273`, {pr}`1355`).
+- Include declared zero and composite `Flag` and `IntFlag` members in generated
+  JSON schemas ({pr}`1229`).
+- Copy dictionaries returned by `schema_hook` before adding field defaults,
+  avoiding mutation of the returned top-level dictionary ({pr}`1339`).
+- Correct JSON and MessagePack decoder stubs to use `TypeForm` for supported
+  type expressions. With mypy 2.1, enable
+  `--enable-incomplete-feature=TypeForm`; mypy 2.2 enables it by default
+  ({pr}`1245`).
+- Mark read-only attributes as `Final` in type stubs ({pr}`1244`).
+- Fix object lifetime handling for `Meta(pattern=...)` constraints and report
+  missing fields in `Struct.__rich_repr__` before comparing defaults
+  ({pr}`1256`, {pr}`1257`).
+- Propagate errors from `ClassVar` lookup instead of leaving an exception set
+  during `Struct` creation ({pr}`1223`, {pr}`1269`).
+- Fix error handling for oversized `Meta` numeric arguments, very large integer
+  `multiple_of` constraints and failed truth-value conversions
+  ({pr}`1260`, {pr}`1265`).
+- Propagate allocation failure when decoding ASCII JSON strings ({pr}`1241`).
+- Correct fixed-size type metadata for `Raw` ({pr}`1268`).
+- Fix reference leaks in JSON `encode_lines` iterators, replaced regex
+  constraints, UUID conversion error paths, Python 3.14 union resolution and
+  MessagePack sorted-encoding error paths
+  ({pr}`1284`, {pr}`1261`, {pr}`1327`, {pr}`1248`).
+- Release temporary import references during module initialization, including
+  references to `uuid` and `decimal` ({pr}`1081`, {pr}`1267`).
+- Fix MessagePack encoding of dictionary keys typed as `frozendict` on Python
+  3.15 ({pr}`1283`).
+
 ## Version 0.22.0 (2026-09-29)
 
 - **BREAKING**: Setting `gc=False` on a struct type that has a weakref slot,
@@ -10,6 +125,14 @@
   outright. The combination worked on 3.10 and 3.11, and the restriction
   applies there as well, so that the same class definition behaves the same
   way on every supported version ({pr}`1207`).
+- **BREAKING**: Encode an object as a dataclass only when its type defines
+  `__dataclass_fields__`, as `dataclasses.is_dataclass` does. Objects that
+  expose it only through instance attribute access, such as proxies wrapping
+  a dataclass instance, are now passed to `enc_hook`, and encoding them raises
+  `TypeError` when no `enc_hook` is given. An `enc_hook` can return the wrapped
+  instance, which is then encoded as a dataclass. Objects with a Python-level
+  `__getattr__`, such as pydantic models, now reach `enc_hook` without that
+  `__getattr__` being called ({pr}`1196`).
 - Add `frozendict` support on Python 3.15+ ({pr}`1052`, {pr}`1105`).
 - Support passing a callable as `decimal_format` to `msgspec.json.Encoder` and
   `msgspec.msgpack.Encoder` for custom `Decimal` encoding ({pr}`978`).
@@ -22,6 +145,9 @@
 - Fix `NameError` when creating a `Struct` with an unquoted forward
   reference on Python 3.14 ({issue}`1165`).
 - Fix a crash on incorrect `typing.ClassVar` annotations ({pr}`1097`).
+- Raise `TypeError` instead of crashing when a base class of a `Struct` type is
+  a C extension type that has not been initialized with `PyType_Ready` yet
+  ({pr}`1199`).
 - Fix an `AttributeError` when converting to a `Struct` type defined in a
   namespace without a `__name__` ({pr}`1072`).
 - Fix overriding an inherited field alias back to the field's own name
@@ -38,11 +164,20 @@
   ({pr}`1172`).
 - Fix a reference leak when decoding msgpack `Ext` payloads ({pr}`1109`).
 - Fix backing type declaration of `Ext.code` ({pr}`1135`).
+- Raise `DecodeError` instead of `TypeError` when a decoded msgpack map key is
+  unhashable, such as a map or an `Ext` ({pr}`1209`).
 - Fix a reference leak in `msgspec.to_builtins`, and therefore in
   `yaml.encode`, for `array_like=True` structs ({pr}`1177`).
 - Fix reference leaks in `typenode_collect_literal`, `Meta.__rich_repr__`,
   `ms_decode_bigint`, and `Encoder.__init__` ({pr}`1021`, {pr}`1022`,
   {pr}`1023`, {pr}`1040`).
+- Fix a reference leak of the annotations dict, and of the module namespace
+  when a string `ClassVar` annotation is present, on every definition of a
+  `Struct` type with annotations ({pr}`1194`).
+- Fix a reference leak of the type dict of a non-`Struct` base, including
+  `typing.Generic`, on every definition of a `Struct` type with such a base on
+  Python 3.12+. The leaked dict could also keep the base class and the objects
+  in its namespace alive ({pr}`1199`).
 - Fix `msgspec.inspect.type_info` and `msgspec.json.schema` crashing on mixed-type `Literal`s such as `Literal[1, None]` ({pr}`1080`).
 - Place `null` last in the `anyOf` generated for optional unions in JSON
   schemas ({pr}`1028`).
@@ -61,6 +196,10 @@
 - Report the leading argument of the `encode` and `decode` functions and
   methods as positional-only in `inspect.signature` and the rendered docs,
   matching runtime behavior ({pr}`1116`).
+- Correct the signatures of several public callables in `inspect.signature`
+  and `help()` output, the rendered docs and the type stubs, including
+  `msgspec.Raw`, `msgspec.msgpack.Ext`, several `msgspec.structs` functions
+  and the `encode` and `decode` methods of encoders and decoders ({pr}`1197`).
 - Add overloads to the `Meta` type stub, so type checkers reject mixing `gt`
   with `ge` or `lt` with `le` ({pr}`700`).
 - Many type stub improvements and fixes ({pr}`1014`, {pr}`1043`, {pr}`1053`,

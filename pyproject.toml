@@ -16,10 +16,16 @@ description = "A fast serialization and validation library, with builtin support
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.8"
-maintainers = [
+authors = [
   { name = "Jim Crist-Harif", email = "jcristharif@gmail.com" },
+  { name = "The msgspec community", email = "info@msgspec.dev" },
+]
+maintainers = [
+  { name = "The msgspec community", email = "info@msgspec.dev" },
   { name = "Ofek Lev", email = "oss@ofek.dev" },
   { name = "Nikita Sobolev", email = "mail@sobolevn.me" },
+  { name = "Janek Nouvertné", email = "provinzkraut@posteo.de" },
+  { name = "Tseluiko Aleksandr", email = "a.s.tseluyko@gmail.com"}
 ]
 keywords = [
   "JSON",
@@ -106,7 +112,7 @@ hooks = [
   "codespell==2.3.0 ; python_version < '3.9'",
   "codespell==2.4.3 ; python_version >= '3.9'",
   "prek>=0.2.13",
-  "ruff==0.16.7",
+  "ruff==0.17.3",
 ]
 test-base = [
   "pytest>=8,<8.4 ; python_version < '3.9'",
@@ -125,7 +131,7 @@ test-typing = [
   "mypy==2.3.1 ; python_version >= '3.10'",
   "mypy ; python_version < '3.10'",
   "pyright==1.1.414",
-  "pyrefly==1.3.1",
+  "pyrefly==1.4.1",
 ]
 test-unit = [
   { include-group = "test-base" },
